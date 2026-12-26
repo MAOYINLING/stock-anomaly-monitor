@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>美股正股回撤与期权异动监控看板</title>
+<style>
+:root{
+  --bg:#0b0f17; --panel:#121826; --panel2:#182033; --line:#243049;
+  --text:#e6ebf5; --muted:#8b97ad; --accent:#4f8cff; --accent2:#7aa7ff;
+  --up:#f0525f; --down:#2fbf71; --warn:#f5b942; --hot:#ff7a45;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,Helvetica,Arial,sans-serif;
+  font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 40px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{color:var(--muted);font-size:13px}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
+.chip b{color:var(--text);font-weight:600}
+.disclaimer{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:6px;background:rgba(245,185,66,.12);color:var(--warn);border:1px solid rgba(245,185,66,.35);font-size:12.5px}
+
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .label{color:var(--muted);font-size:12.5px;min-width:64px}
+.tabs{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{background:transparent;border:0;color:var(--muted);padding:5px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+.tabs button.active{background:var(--accent);color:#fff}
+.pill{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12.5px}
+.pill.active{border-color:var(--accent);background:rgba(79,140,255,.18);color:var(--accent2)}
+select,input[type=number]{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 8px;font-size:13px}
+input[type=number]{width:78px}
+.toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;user-select:none}
+.toggle input{accent-color:var(--accent);width:16px;height:16px}
+.unit{color:var(--muted);font-size:12.5px}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{color:var(--muted);font-size:12px}
+.stat .v{font-size:18px;font-weight:600;margin-top:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-width:0}
+.card.alert{border-color:rgba(255,122,69,.55);box-shadow:0 0 0 1px rgba(255,122,69,.15) inset}
+.card-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.sym{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sym .t{font-size:20px;font-weight:700}
+.sym .n{color:var(--muted)}
+.tag{font-size:11.5px;border-radius:6px;padding:1px 7px;border:1px solid var(--line);color:var(--muted)}
+.tag.hold{color:#9cc2ff;border-color:rgba(79,140,255,.45);background:rgba(79,140,255,.1)}
+.tag.watch{color:#c9b6ff;border-color:rgba(160,130,255,.45);background:rgba(160,130,255,.1)}
+.badge{font-size:11.5px;border-radius:6px;padding:2px 8px;font-weight:600}
+.badge.hit{background:rgba(255,122,69,.18);color:var(--hot);border:1px solid rgba(255,122,69,.45)}
+.badge.ok{background:rgba(139,151,173,.12);color:var(--muted);border:1px solid var(--line)}
+.price-box{text-align:right}
+.price{font-size:22px;font-weight:700}
+.chg{font-size:13px;font-weight:600}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0 8px}
+.m{background:var(--panel2);border-radius:10px;padding:7px 9px;min-width:0}
+.m .k{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m .v{font-size:15px;font-weight:600;margin-top:1px}
+.m .v small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:3px}
+.m.hit .v{color:var(--hot)}
+.bar{height:5px;background:#0d1320;border-radius:4px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#ff7a45)}
+
+.spark{width:100%;height:46px;display:block;margin:4px 0 6px}
+.note{font-size:12px;color:var(--muted);margin:4px 0}
+.note.warn{color:var(--warn)}
+
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500;background:var(--panel2);position:sticky;top:0}
+th:first-child,td:first-child,th:nth-child(3),td:nth-child(3){text-align:left}
+tr:last-child td{border-bottom:0}
+td.call{color:#7fd6a6} td.put{color:#ff8f98}
+tr.deep td{background:rgba(245,185,66,.06)}
+.flag{font-size:11px;color:var(--warn);margin-left:4px}
+.sec-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-size:13px;font-weight:600}
+.sec-title span{color:var(--muted);font-weight:400;font-size:12px}
+.empty{padding:14px;text-align:center;color:var(--muted);font-size:13px}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--muted);font-size:12px}
+.error{background:rgba(240,82,95,.1);border:1px solid rgba(240,82,95,.45);color:#ffb3ba;border-radius:12px;padding:16px;margin:20px 0}
+footer{margin-top:22px;color:var(--muted);font-size:12px;line-height:1.7;border-top:1px solid var(--line);padding-top:12px}
+footer b{color:var(--warn)}
+@media (max-width:560px){
+  h1{font-size:19px}
+  .price{font-size:19px}
+  .row .label{min-width:100%}
+  .wrap{padding:14px 10px 32px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>美股正股回撤与期权异动监控看板</h1>
+      <div class="sub">10 只正股 · 52 周高点回撤 · 隐含波动率 · 期权 Vol/OI 异动筛查（不含个人持仓期权）</div>
+      <div class="disclaimer">仅客观数据监控，不构成投资建议</div>
+    </div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div id="error"></div>
+
+  <section class="controls" id="controls" hidden>
+    <div class="row">
+      <span class="label">分组</span>
+      <div class="tabs" id="groupTabs">
+        <button data-group="all" class="active">全部</button>
+        <button data-group="持仓正股">持仓正股</button>
+        <button data-group="自选白名单">自选白名单</button>
+      </div>
+      <span class="label" style="min-width:auto;margin-left:8px">排序</span>
+      <select id="sortSel">
+        <option value="default">默认顺序</option>
+        <option value="drawdown">回撤最深</option>
+        <option value="voloi">Vol/OI 最高</option>
+        <option value="change">日涨跌幅</option>
+      </select>
+    </div>
+    <div class="row">
+      <span class="label">单只股票</span>
+      <div id="tickerPills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <select id="tickerSel" aria-label="选择单只股票"></select>
+    </div>
+    <div class="row">
+      <span class="label">阈值</span>
+      <label class="toggle">52 周高点回撤 ≥ <input type="number" id="ddTh" min="0" max="100" step="1" value="15"><span class="unit">%</span></label>
+      <label class="toggle">期权 Vol/OI ≥ <input type="number" id="voTh" min="0" step="0.5" value="3"><span class="unit">x</span></label>
+    </div>
+    <div class="row">
+      <span class="label">筛选</span>
+      <label class="toggle"><input type="checkbox" id="liqOnly" checked>仅看 Vol ≥ 100 且 OI ≥ 100 合约</label>
+      <label class="toggle"><input type="checkbox" id="alertOnly">仅看触发异动</label>
+    </div>
+  </section>
+
+  <section class="summary" id="summary"></section>
+  <main class="grid" id="grid"></main>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var NAMES = {
+    GOOGL: "谷歌", TSLA: "特斯拉", MRVL: "迈威尔", TSM: "台积电", SPCX: "SPCX",
+    NVDA: "英伟达", AAPL: "苹果", MSFT: "微软", AMZN: "亚马逊", META: "Meta"
+  };
+  var DEFAULT_GROUPS = {
+    "持仓正股": ["GOOGL", "TSLA", "MRVL", "TSM", "SPCX"],
+    "自选白名单": ["NVDA", "AAPL", "MSFT", "AMZN", "META"]
+  };
+  var DEFAULT_ORDER = ["GOOGL", "TSLA", "MRVL", "TSM", "SPCX", "NVDA", "AAPL", "MSFT", "AMZN", "META"];
+  var MAX_ROWS = 10;
+
+  var state = {
+    data: null,
+    group: "all",
+    ticker: "all",
+    sort: "default",
+    ddTh: 15,
+    voTh: 3,
+    liqOnly: true,
+    alertOnly: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function isNum(x) { return typeof x === "number" && isFinite(x); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function fmt(x, d) {
+    if (!isNum(x)) return "—";
+    d = d == null ? 2 : d;
+    return x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function fmtInt(x) { return isNum(x) ? Math.round(x).toLocaleString("en-US") : "—"; }
+  function fmtPct(x, d, sign) {
+    if (!isNum(x)) return "—";
+    var s = fmt(Math.abs(x), d == null ? 2 : d) + "%";
+    if (sign) return (x > 0 ? "+" : x < 0 ? "-" : "") + s;
+    return (x < 0 ? "-" : "") + s;
+  }
+  function chgClass(x) { return !isNum(x) || x === 0 ? "flat" : x > 0 ? "up" : "down"; }
+
+  function groups() {
+    var g = state.data && state.data.groups;
+    if (g && typeof g === "object" && Object.keys(g).length) return g;
+    return DEFAULT_GROUPS;
+  }
+  function groupOf(t) {
+    var g = groups();
+    for (var k in g) { if (Array.isArray(g[k]) && g[k].indexOf(t) >= 0) return k; }
+    return "";
+  }
+  function allTickers() {
+    var present = state.data && state.data.tickers ? Object.keys(state.data.tickers) : [];
+    var errs = state.data && state.data.errors ? Object.keys(state.data.errors) : [];
+    var set = {};
+    DEFAULT_ORDER.concat(present, errs).forEach(function (t) { set[t] = true; });
+    var list = Object.keys(set);
+    list.sort(function (a, b) {
+      var ia = DEFAULT_ORDER.indexOf(a), ib = DEFAULT_ORDER.indexOf(b);
+      if (ia < 0) ia = 999; if (ib < 0) ib = 999;
+      return ia - ib;
+    });
+    return list;
+  }
+
+  // Contract pool: wide candidate list for interactive filtering, fallback to top list.
+  function pool(d) {
+    if (Array.isArray(d.unusual_candidates) && d.unusual_candidates.length) return d.unusual_candidates;
+    if (Array.isArray(d.top_unusual)) return d.top_unusual;
+    return [];
+  }
+  function liquidOk(c) {
+    if (!state.liqOnly) return true;
+    return isNum(c.volume) && c.volume >= 100 && isNum(c.openInterest) && c.openInterest >= 100;
+  }
+  function contractsFor(d) {
+    var list = pool(d).filter(function (c) {
+      return liquidOk(c) && isNum(c.vol_oi_ratio) && c.vol_oi_ratio >= state.voTh;
+    });
+    list.sort(function (a, b) { return (b.vol_oi_ratio || 0) - (a.vol_oi_ratio || 0); });
+    return list;
+  }
+  function maxVolOi(d) {
+    var best = null;
+    pool(d).forEach(function (c) {
+      if (liquidOk(c) && isNum(c.vol_oi_ratio) && (best == null || c.vol_oi_ratio > best)) best = c.vol_oi_ratio;
+    });
+    return best;
+  }
+  function ddDepth(d) {
+    return isNum(d.drawdown_from_52w_high_pct) ? -d.drawdown_from_52w_high_pct : null;
+  }
+  function ddHit(d) {
+    var depth = ddDepth(d);
+    return depth != null && depth >= state.ddTh && depth > 0;
+  }
+  function isDeepItmPut(c, price) {
+    return c.type === "Put" && isNum(c.strike) && isNum(price) && c.strike >= price * 1.2;
+  }
+  function isDeepItmCall(c, price) {
+    return c.type === "Call" && isNum(c.strike) && isNum(price) && c.strike <= price * 0.8;
+  }
+
+  function sparkline(hist) {
+    if (!Array.isArray(hist) || hist.length < 2) return "";
+    var vals = hist.map(function (p) { return p && p.close; }).filter(isNum);
+    if (vals.length < 2) return "";
+    var w = 300, h = 46, pad = 3;
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var span = mx - mn || 1;
+    var pts = vals.map(function (v, i) {
+      var x = pad + (w - 2 * pad) * i / (vals.length - 1);
+      var y = pad + (h - 2 * pad) * (1 - (v - mn) / span);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    });
+    var up = vals[vals.length - 1] >= vals[0];
+    var color = up ? "#f0525f" : "#2fbf71";
+    var first = hist[0] && hist[0].date, last = hist[hist.length - 1] && hist[hist.length - 1].date;
+    return '<svg class="spark" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="近60个交易日收盘走势 ' +
+      esc(first) + " 至 " + esc(last) + '"><title>近 ' + vals.length + " 个交易日收盘价（" + esc(first) + " 至 " + esc(last) +
+      '）</title><polyline fill="none" stroke="' + color + '" stroke-width="1.6" vector-effect="non-scaling-stroke" points="' + pts.join(" ") + '"/></svg>';
+  }
+
+  function renderMeta() {
+    var d = state.data;
+    var dates = {};
+    Object.keys(d.tickers || {}).forEach(function (t) {
+      var td = d.tickers[t] && d.tickers[t].trading_date;
+      if (td) dates[td] = true;
+    });
+    var tdList = Object.keys(dates).sort();
+    var latest = tdList.length ? tdList[tdList.length - 1] : "—";
+    $("meta").innerHTML =
+      '<span class="chip">数据抓取时间（北京时间）：<b>' + esc(d.fetched_at_beijing || "—") + "</b></span>" +
+      '<span class="chip">最新美股交易日：<b>' + esc(latest) + "</b></span>" +
+      (tdList.length > 1 ? '<span class="chip">交易日不一致：<b>' + esc(tdList.join("、")) + "</b></span>" : "") +
+      '<span class="chip">来源：<b>Yahoo Finance</b></span>';
+  }
+
+  function renderPills() {
+    var list = allTickers();
+    var html = '<button class="pill' + (state.ticker === "all" ? " active" : "") + '" data-t="all">全部</button>';
+    var opts = '<option value="all">全部股票</option>';
+    list.forEach(function (t) {
+      var label = t + (NAMES[t] && NAMES[t] !== t ? " " + NAMES[t] : "");
+      html += '<button class="pill' + (state.ticker === t ? " active" : "") + '" data-t="' + esc(t) + '">' + esc(label) + "</button>";
+      opts += '<option value="' + esc(t) + '"' + (state.ticker === t ? " selected" : "") + ">" + esc(label) + "</option>";
+    });
+    $("tickerPills").innerHTML = html;
+    $("tickerSel").innerHTML = opts;
+  }
+
+  function contractTable(d, list) {
+    if (!list.length) {
+      return '<div class="empty">当前阈值下无符合条件的期权合约（Vol/OI ≥ ' + esc(state.voTh) + "x" +
+        (state.liqOnly ? "，且 Vol ≥ 100、OI ≥ 100" : "") + "）</div>";
+    }
+    var rows = list.slice(0, MAX_ROWS).map(function (c) {
+      var deepPut = isDeepItmPut(c, d.price), deepCall = isDeepItmCall(c, d.price);
+      var flag = deepPut ? '<span class="flag">深度实值Put</span>' : deepCall ? '<span class="flag">深度实值Call</span>' : "";
+      var ivHigh = isNum(c.impliedVolatility) && c.impliedVolatility >= 100 ? '<span class="flag">IV异常偏高</span>' : "";
+      return '<tr class="' + (deepPut || deepCall ? "deep" : "") + '">' +
+        "<td>" + esc(c.expiry) + (isNum(c.dte) ? ' <span class="unit">' + c.dte + "天</span>" : "") + "</td>" +
+        "<td>" + fmt(c.strike, c.strike % 1 ? 1 : 0) + "</td>" +
+        '<td class="' + (c.type === "Call" ? "call" : "put") + '">' + (c.type === "Call" ? "Call 看涨" : c.type === "Put" ? "Put 看跌" : esc(c.type)) + flag + ivHigh + "</td>" +
+        "<td>" + fmtInt(c.volume) + "</td>" +
+        "<td>" + fmtInt(c.openInterest) + "</td>" +
+        "<td><b>" + (isNum(c.vol_oi_ratio) ? fmt(c.vol_oi_ratio, 2) + "x" : "—") + "</b></td>" +
+        "<td>" + (isNum(c.impliedVolatility) ? fmt(c.impliedVolatility, 1) + "%" : "—") + "</td>" +
+        "<td>" + fmt(c.lastPrice, 2) + "</td>" +
+        "</tr>";
+    }).join("");
+    return '<div class="tbl-wrap"><table><thead><tr>' +
+      "<th>到期日</th><th>行权价</th><th>类型</th><th>成交量 Vol</th><th>未平仓 OI</th><th>Vol/OI</th><th>IV</th><th>最新价</th>" +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      (list.length > MAX_ROWS ? '<div class="note">共 ' + list.length + " 个合约符合条件，仅显示 Vol/OI 最高的前 " + MAX_ROWS + " 个。</div>" : "");
+  }
+
+  function card(t) {
+    var d = state.data.tickers ? state.data.tickers[t] : null;
+    var grp = groupOf(t);
+    var name = NAMES[t] || t;
+    var tagCls = grp === "持仓正股" ? "hold" : grp === "自选白名单" ? "watch" : "";
+    var head = '<div class="sym"><span class="t">' + esc(t) + '</span><span class="n">' + esc(name) + "</span>" +
+      (grp ? '<span class="tag ' + tagCls + '">' + esc(grp) + "</span>" : "") + "</div>";
+
+    if (!d) {
+      var err = state.data.errors && state.data.errors[t];
+      return { html: '<article class="card"><div class="card-head">' + head + '</div><div class="empty">本次抓取未取得该股票数据' +
+        (err ? "：" + esc(err) : "") + "</div></article>", alert: false, dd: null, vo: null, chg: null };
+    }
+
+    var contracts = d.options_available ? contractsFor(d) : [];
+    var dd = ddHit(d);
+    var opt = contracts.length > 0;
+    var alert = dd || opt;
+    var depth = ddDepth(d);
+    var barW = depth == null ? 0 : Math.max(0, Math.min(100, depth));
+
+    var badges = "";
+    if (dd) badges += '<span class="badge hit">回撤 ≥ ' + esc(state.ddTh) + "%</span> ";
+    if (opt) badges += '<span class="badge hit">期权异动 ' + contracts.length + " 个</span> ";
+    if (!alert) badges += '<span class="badge ok">未触发</span>';
+
+    var html = '<article class="card' + (alert ? " alert" : "") + '">';
+    html += '<div class="card-head">' + "<div>" + head + '<div style="margin-top:6px">' + badges + "</div></div>" +
+      '<div class="price-box"><div class="price">' + fmt(d.price, 2) + '</div><div class="chg ' + chgClass(d.change_pct) + '">' +
+      fmtPct(d.change_pct, 2, true) + '</div><div class="unit">交易日 ' + esc(d.trading_date || "—") + "</div></div></div>";
+
+    html += sparkline(d.history_60d);
+
+    html += '<div class="metrics">' +
+      '<div class="m"><div class="k">前收盘</div><div class="v">' + fmt(d.previous_close, 2) + "</div></div>" +
+      '<div class="m"><div class="k">52 周最高</div><div class="v">' + fmt(d.high_52w, 2) + "<small>" + esc(d.high_52w_date || "") + "</small></div></div>" +
+      '<div class="m' + (dd ? " hit" : "") + '"><div class="k">距 52 周高点回撤</div><div class="v">' + fmtPct(d.drawdown_from_52w_high_pct, 2) +
+        '</div><div class="bar"><i style="width:' + barW.toFixed(1) + '%"></i></div></div>' +
+      '<div class="m"><div class="k">52 周最低</div><div class="v">' + fmt(d.low_52w, 2) + "</div></div>" +
+      '<div class="m"><div class="k">HV30 历史波动率</div><div class="v">' + (isNum(d.hv30_pct) ? fmt(d.hv30_pct, 1) + "%" : "—") + "</div></div>" +
+      '<div class="m"><div class="k">IV30 隐含波动率</div><div class="v"' + (d.iv30_method ? ' title="' + esc(d.iv30_method) + '"' : "") + ">" +
+        (isNum(d.iv30_pct) ? fmt(d.iv30_pct, 1) + "%" : "—") + "</div></div>";
+
+    if (d.options_available) {
+      html += '<div class="m"><div class="k">Call/Put 成交量比</div><div class="v">' + fmt(d.cp_volume_ratio, 2) + "</div></div>" +
+        '<div class="m"><div class="k">Call/Put 未平仓比</div><div class="v">' + fmt(d.cp_oi_ratio, 2) + "</div></div>" +
+        '<div class="m"><div class="k">Call 成交 / Put 成交</div><div class="v" style="font-size:13px">' + fmtInt(d.call_volume) + " / " + fmtInt(d.put_volume) + "</div></div>";
+    }
+    html += "</div>";
+
+    if (t === "SPCX") {
+      html += '<div class="note warn">SPCX 自 2026-06-12 起上市交易，历史不足一年；其 52 周最高/最低仅覆盖上市以来的可用历史。</div>';
+    }
+
+    if (!d.options_available) {
+      html += '<div class="sec-title">期权异动合约</div><div class="empty">无期权链</div>';
+    } else {
+      var scanned = Array.isArray(d.expirations_scanned) ? d.expirations_scanned.length : null;
+      html += '<div class="sec-title">期权异动合约（按 Vol/OI 排序）<span>' +
+        (scanned != null ? "扫描 " + scanned + " 个到期日" : "") +
+        (isNum(d.expirations_available) ? " / 共 " + d.expirations_available + " 个" : "") + "</span></div>";
+      html += contractTable(d, contracts);
+      var deepPuts = contracts.slice(0, MAX_ROWS).filter(function (c) { return isDeepItmPut(c, d.price); });
+      if (deepPuts.length) {
+        html += '<div class="note warn">提示：上表含深度实值 Put（行权价 ≥ 现价 1.2 倍）。此类合约时间价值很小，Yahoo 给出的 IV 常明显失真，Vol/OI 偏高也可能来自价差、移仓或对冲交易，解读时需谨慎。</div>';
+      }
+      var zero = Array.isArray(d.zero_oi_high_volume) ? d.zero_oi_high_volume : [];
+      if (zero.length) {
+        html += "<details><summary>另有 " + zero.length + " 个成交量 ≥ 100 但 OI 为 0/缺失的合约（Vol/OI 无法计算，未纳入排序）</summary><div class=\"note\">" +
+          zero.map(function (c) {
+            return esc(c.expiry) + " " + esc(c.type) + " " + fmt(c.strike, c.strike % 1 ? 1 : 0) + "（Vol " + fmtInt(c.volume) + "）";
+          }).join("；") + "</div></details>";
+      }
+    }
+
+    var notes = Array.isArray(d.notes) ? d.notes.filter(function (n) { return typeof n === "string"; }) : [];
+    if (notes.length) {
+      html += "<details><summary>数据备注（" + notes.length + "）</summary>" +
+        notes.map(function (n) { return '<div class="note">· ' + esc(n) + "</div>"; }).join("") + "</details>";
+    }
+    html += "</article>";
+    return { html: html, alert: alert, dd: depth, vo: d.options_available ? maxVolOi(d) : null, chg: d.change_pct };
+  }
+
+  function render() {
+    if (!state.data) return;
+    var list = allTickers().filter(function (t) {
+      if (state.group !== "all" && groupOf(t) !== state.group) return false;
+      if (state.ticker !== "all" && t !== state.ticker) return false;
+      return true;
+    });
+    var items = list.map(function (t) { var c = card(t); c.t = t; return c; });
+
+    var shown = state.alertOnly ? items.filter(function (c) { return c.alert; }) : items;
+    var idx = {};
+    DEFAULT_ORDER.forEach(function (t, i) { idx[t] = i; });
+    function nz(x, fallback) { return x == null ? fallback : x; }
+    shown.sort(function (a, b) {
+      if (state.sort === "drawdown") return nz(b.dd, -1e9) - nz(a.dd, -1e9);
+      if (state.sort === "voloi") return nz(b.vo, -1) - nz(a.vo, -1);
+      if (state.sort === "change") return nz(b.chg, -1e9) - nz(a.chg, -1e9);
+      return (idx[a.t] == null ? 999 : idx[a.t]) - (idx[b.t] == null ? 999 : idx[b.t]);
+    });
+
+    var nAlert = items.filter(function (c) { return c.alert; }).length;
+    var deepest = null;
+    items.forEach(function (c) { if (c.dd != null && (deepest == null || c.dd > deepest.dd)) deepest = c; });
+    var topVo = null;
+    items.forEach(function (c) { if (c.vo != null && (topVo == null || c.vo > topVo.vo)) topVo = c; });
+    $("summary").innerHTML =
+      '<div class="stat"><div class="k">当前显示 / 筛选范围</div><div class="v">' + shown.length + " / " + items.length + " 只</div></div>" +
+      '<div class="stat"><div class="k">触发异动（回撤或期权）</div><div class="v">' + nAlert + " 只</div></div>" +
+      '<div class="stat"><div class="k">回撤最深</div><div class="v">' + (deepest ? esc(deepest.t) + " -" + fmt(deepest.dd, 2) + "%" : "—") + "</div></div>" +
+      '<div class="stat"><div class="k">最高 Vol/OI' + (state.liqOnly ? "（流动性过滤后）" : "") + '</div><div class="v">' + (topVo ? esc(topVo.t) + " " + fmt(topVo.vo, 2) + "x" : "—") + "</div></div>";
+
+    $("grid").innerHTML = shown.length ? shown.map(function (c) { return c.html; }).join("") :
+      '<div class="empty" style="grid-column:1/-1">当前筛选条件下没有股票' + (state.alertOnly ? "触发异动" : "") + "。</div>";
+  }
+
+  function renderFooter() {
+    var d = state.data;
+    $("footer").innerHTML =
+      "<div>数据来源：" + esc(d.source || "Yahoo Finance via yfinance") + "。期权数据约延迟 15 分钟；价格为对应交易日收盘价。</div>" +
+      "<div>口径说明：回撤 = 最新价相对过去一年最高价（盘中高点）的跌幅；HV30 为近 30 个交易日对数收益率年化标准差；IV30 为平值期权隐含波动率按方差插值到 30 天；Vol/OI = 当日成交量 / 未平仓量。候选合约池为抓取脚本保留的 Vol/OI 较高合约（成交量 ≥ 100）。</div>" +
+      "<div>SPCX 自 2026-06-12 起上市，52 周高低点仅覆盖上市以来历史。深度实值期权的 IV 可能失真，仅供参考。</div>" +
+      "<div>自动更新：GitHub Actions 于北京时间周二至周六 07:50 左右抓取上一美股交易日数据。</div>" +
+      "<div><b>仅客观数据监控，不构成投资建议</b></div>";
+  }
+
+  function bind() {
+    $("groupTabs").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-group]");
+      if (!b) return;
+      state.group = b.getAttribute("data-group");
+      Array.prototype.forEach.call($("groupTabs").querySelectorAll("button"), function (x) {
+        x.classList.toggle("active", x === b);
+      });
+      render();
+    });
+    $("tickerPills").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-t]");
+      if (!b) return;
+      state.ticker = b.getAttribute("data-t");
+      renderPills();
+      render();
+    });
+    $("tickerSel").addEventListener("change", function (e) {
+      state.ticker = e.target.value;
+      renderPills();
+      render();
+    });
+    $("sortSel").addEventListener("change", function (e) { state.sort = e.target.value; render(); });
+    $("ddTh").addEventListener("input", function (e) {
+      var v = parseFloat(e.target.value); state.ddTh = isFinite(v) && v >= 0 ? v : 15; render();
+    });
+    $("voTh").addEventListener("input", function (e) {
+      var v = parseFloat(e.target.value); state.voTh = isFinite(v) && v >= 0 ? v : 3; render();
+    });
+    $("liqOnly").addEventListener("change", function (e) { state.liqOnly = e.target.checked; render(); });
+    $("alertOnly").addEventListener("change", function (e) { state.alertOnly = e.target.checked; render(); });
+  }
+
+  function showError(msg) {
+    $("error").innerHTML = '<div class="error"><b>数据加载失败</b><br>' + esc(msg) +
+      '<br>请确认 data.json 与本页面位于同一目录，并通过网页地址访问（直接双击本地文件打开时浏览器可能禁止读取数据）。</div>';
+    $("footer").innerHTML = "<b>仅客观数据监控，不构成投资建议</b>";
+  }
+
+  function load() {
+    fetch("./data.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status + " " + res.statusText);
+        return res.json();
+      })
+      .then(function (json) {
+        if (!json || typeof json !== "object" || !json.tickers) throw new Error("data.json 格式不正确：缺少 tickers 字段");
+        state.data = json;
+        $("controls").hidden = false;
+        renderMeta();
+        renderPills();
+        renderFooter();
+        bind();
+        render();
+      })
+      .catch(function (err) {
+        showError(err && err.message ? err.message : String(err));
+      });
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
